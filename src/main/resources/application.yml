@@ -1,15 +1,24 @@
 spring:
   datasource:
-    url: jdbc:postgresql://localhost:5432/jwt_security
-    username: alibou
-    password: alibou
-    driver-class-name: org.postgresql.Driver
+    url: jdbc:postgresql://localhost:5432/playground
+    username: appcruiser
+    password: 1234
+    driver-class-name: org.postgresql.Driver # Allows the JPA driver to connect to the database not required in modern springBoot
   jpa:
     hibernate:
-      ddl-auto: create-drop
+      ddl-auto: update #Used to do table autocreation.
     show-sql: true
     properties:
       hibernate:
-        format_sql: true
+        format_sql: true  #Prints all the available SQL commands that goes to the database to the terminal/ No recommended in a production environment
     database: postgresql
     database-platform: org.hibernate.dialect.PostgreSQLDialect
+
+application:
+  security:
+    jwt:
+      secret: 404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970
+      access:
+        expiration: 864000 # ONE DAY
+      refresh:
+        expiration: 604800000 # 7 days

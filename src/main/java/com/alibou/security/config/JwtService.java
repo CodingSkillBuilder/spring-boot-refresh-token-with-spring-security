@@ -10,13 +10,22 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Function;
+
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 
 @Service
 public class JwtService {
 
-  private static final String SECRET_KEY = "404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970";
+  @Value("${application.security.jwt.secret}")
+  private String secretKey;
+
+  @Value("${application.security.jwt.access.expiration}")
+  private long jwtExpiration;
+
+  @Value("${application.security.jwt.refresh.expiration}")
+  private long refreshExpiration;
 
   public String extractUsername(String token) {
     return extractClaim(token, Claims::getSubject);
@@ -31,18 +40,42 @@ public class JwtService {
     return generateToken(new HashMap<>(), userDetails);
   }
 
-  public String generateToken(
+  public String generateRefreshToken(UserDetails userDetails) {
+    return generateRefreshToken(new HashMap<>(), userDetails);
+  }
+
+  // Mind that here we are playing around with private and public because we only need to show the user the method where they can
+    // enter the user details and get their things done. (in a production grade situation, just feeding a new hashmap might not work)
+
+  private String generateToken(
       Map<String, Object> extraClaims,
       UserDetails userDetails
   ) {
+    return buildToken(extraClaims, userDetails, jwtExpiration);
+  }
+
+  private String generateRefreshToken(
+      Map<String, Object> extraClaims,
+      UserDetails userDetails
+  ) {
+    return buildToken(extraClaims, userDetails, refreshExpiration);
+  }
+
+
+  // we present this as a new method because we can reuse the code when generating the refresh token
+  public String buildToken(
+          Map<String, Object> extraClaims,
+          UserDetails userDetails,
+          Long expiration
+  ){
     return Jwts
-        .builder()
-        .setClaims(extraClaims)
-        .setSubject(userDetails.getUsername())
-        .setIssuedAt(new Date(System.currentTimeMillis()))
-        .setExpiration(new Date(System.currentTimeMillis() + 1000 * 60 * 24))
-        .signWith(getSignInKey(), SignatureAlgorithm.HS256)
-        .compact();
+            .builder()
+            .setClaims(extraClaims)
+            .setSubject(userDetails.getUsername())
+            .setIssuedAt(new Date(System.currentTimeMillis()))
+            .setExpiration(new Date(System.currentTimeMillis() + expiration))
+            .signWith(getSignInKey(), SignatureAlgorithm.HS256)                       // instead of the hard corded one
+            .compact();
   }
 
   public boolean isTokenValid(String token, UserDetails userDetails) {
@@ -68,7 +101,7 @@ public class JwtService {
   }
 
   private Key getSignInKey() {
-    byte[] keyBytes = Decoders.BASE64.decode(SECRET_KEY);
+    byte[] keyBytes = Decoders.BASE64.decode(secretKey);
     return Keys.hmacShaKeyFor(keyBytes);
   }
 }
